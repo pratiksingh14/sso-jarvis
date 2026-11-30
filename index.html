@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>SSO Cancer Hospital — J.A.R.V.I.S.</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Ccircle cx='60' cy='60' r='58' fill='%2304101e' stroke='%2300e5ff' stroke-width='4'/%3E%3Crect x='22' y='36' width='76' height='48' rx='6' fill='%23ffffff'/%3E%3Ctext x='60' y='69' font-family='Arial,sans-serif' font-weight='900' font-size='28' text-anchor='middle'%3E%3Ctspan fill='%234B1D8C'%3ES%3C/tspan%3E%3Ctspan fill='%231375BC'%3ES%3C/tspan%3E%3Ctspan fill='%23D94E1F'%3EO%3C/tspan%3E%3C/text%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Ccircle cx='60' cy='60' r='58' fill='%2304101e' stroke='%2300e5ff' stroke-width='4'/%3E%3Crect x='22' y='36' width='76' height='48' rx='6' fill='%23ffffff'/%3E%3Ctext x='60' y='69' font-family='Arial,sans-serif' font-weight='900' font-size='28' text-anchor='middle'%3E%3Ctspan fill='%234B1D8C'%3ES%3C/tspan%3E%3Ctspan fill='%231375BC'%3ES%3C/tspan%3E%3Ctspan fill='%23D94E1F'%3EO%3C/tspan%3E%3C/text%3E%3C/svg%3E">
+  <style>
+    body { background: #030b14; color: #e0f7fa; font-family: 'Segoe UI', sans-serif; margin: 0; padding: 14px; }
+    .header { text-align: center; border-bottom: 1px solid #00e5ff33; padding-bottom: 10px; }
+    .badge { background: #00e5ff1a; color: #00e5ff; padding: 4px 12px; border-radius: 14px; font-size: 12px; font-weight: 600; display: inline-block; margin-top: 4px; }
+
+    .reactor-wrap {
+      position: relative; width: 196px; height: 196px; margin: 18px auto 12px auto;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+      -webkit-tap-highlight-color: transparent; user-select: none;
+    }
+    .outer-ring {
+      position: absolute; inset: 0; border-radius: 50%;
+      border: 3px dashed #00e5ff88;
+      animation: spinSlow 14s linear infinite;
+    }
+    .glow-ring {
+      position: absolute; inset: 8px; border-radius: 50%;
+      border: 3px solid #00e5ff;
+      box-shadow: 0 0 24px #00e5ff77, inset 0 0 14px #00e5ff44;
+      transition: 0.25s;
+    }
+    .sso-core {
+      width: 162px; height: 162px; border-radius: 50%;
+      background: #ffffff;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.65); z-index: 2; transition: 0.25s;
+      padding: 8px; box-sizing: border-box;
+    }
+    .reactor-wrap.listening .glow-ring {
+      border-color: #00ff88;
+      box-shadow: 0 0 40px #00ff88, inset 0 0 22px #00ff8888;
+      transform: scale(1.05);
+    }
+    .reactor-wrap.listening .outer-ring { border-color: #00ff88; animation-duration: 3s; }
+    .reactor-wrap.listening .sso-core { transform: scale(1.03); }
+    @keyframes spinSlow { 100% { transform: rotate(360deg); } }
+
+    .status { text-align: center; font-size: 14px; color: #80deea; min-height: 22px; margin-bottom: 10px; }
+    .type-btn {
+      display: block; margin: 0 auto 12px auto; background: #07192c; color: #00e5ff;
+      border: 1px solid #00e5ff66; padding: 6px 14px; border-radius: 16px; font-size: 12px; cursor: pointer;
+    }
+    .summary-box {
+      display: none; background: #051e34; border: 1px solid #00e5ff; border-radius: 8px;
+      padding: 12px; margin-bottom: 12px; font-size: 13px; white-space: pre-line; line-height: 1.5;
+    }
+    select { width: 100%; padding: 9px; background: #07192c; color: #00e5ff; border: 1px solid #00e5ff55; border-radius: 6px; margin-bottom: 10px; }
+    .card { background: #07192c; border-left: 4px solid #00e5ff; border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+    .card.done { border-left-color: #00e676; opacity: 0.68; }
+    .card.extended { border-left-color: #ffab00; }
+    .card-top { display: flex; justify-content: space-between; font-size: 12px; color: #80deea; }
+    .task-title { font-size: 15px; font-weight: 600; margin: 6px 0; }
+    .btns { display: flex; gap: 8px; margin-top: 10px; }
+    button.act, a.btn {
+      flex: 1; padding: 9px 4px; border: none; border-radius: 6px; font-weight: bold;
+      text-align: center; text-decoration: none; font-size: 12px; cursor: pointer;
+    }
+    .btn-done { background: #00e676; color: #000; }
+    .btn-ext  { background: #ffab00; color: #000; }
+    .btn-call { background: #00b0ff; color: #000; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h3 style="margin:0; color:#e0f7fa; letter-spacing:0.4px;">SSO Cancer Hospital</h3>
+    <div style="font-size:11px; color:#80deea; margin-top:2px;">powered by everhope ONCOLOGY</div>
+    <span id="userBadge" class="badge">Authenticating...</span>
+  </div>
+
+  <!-- Full Brand Round Voice Button -->
+  <div id="micBtn" class="reactor-wrap" onclick="assignNewTaskVoice()">
+    <div class="outer-ring"></div>
+    <div class="glow-ring"></div>
+    <div class="sso-core">
+      <svg viewBox="0 0 260 130" width="144" height="72" xmlns="http://www.w3.org/2000/svg">
+        <path d="M 62 18 L 16 18 L 16 74 L 62 74" fill="none" stroke="#4B1D8C" stroke-width="5" stroke-linecap="square"/>
+        <path d="M 70 18 L 116 18 L 116 74 L 70 74" fill="none" stroke="#4CAF50" stroke-width="5" stroke-linecap="square"/>
+        <text x="66" y="61" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="38" text-anchor="middle" letter-spacing="1">
+          <tspan fill="#4B1D8C">S</tspan><tspan fill="#1375BC">S</tspan><tspan fill="#D94E1F">O</tspan>
+        </text>
+        <text x="128" y="39" font-family="Georgia, serif" font-style="italic" font-weight="bold" font-size="22" fill="#4B1D8C">Cancer</text>
+        <text x="128" y="68" font-family="Arial, sans-serif" font-weight="900" font-size="26" fill="#4B1D8C">Hospital</text>
+        <text x="48" y="106" font-family="Arial, sans-serif" font-size="16" fill="#222222">powered by</text>
+        <text x="135" y="106" font-family="Arial, sans-serif" font-weight="600" font-size="19" fill="#C2185B">everhope</text>
+        <circle cx="184" cy="86" r="2" fill="#C2185B"/>
+        <path d="M184 86 Q179 78 175 76 M184 86 Q184 76 183 73 M184 86 Q189 77 192 75 M184 86 Q191 81 195 81" stroke="#C2185B" stroke-width="1.3" fill="none"/>
+        <text x="160" y="118" font-family="Arial, sans-serif" font-weight="bold" font-size="8.5" letter-spacing="1.5" fill="#444444">ONCOLOGY</text>
+      </svg>
+    </div>
+  </div>
+
+  <div id="statusText" class="status">Initializing...</div>
+  <button class="type-btn" onclick="typeCommandManual()">Type Command / Fallback</button>
+  <div id="summaryBox" class="summary-box"></div>
+
+  <div id="directorFilterBox" style="display:none;">
+    <select id="deptFilter" onchange="renderTasks()">
+      <option value="ALL">All Departments (Master View)</option>
+      <option value="TPA">TPA Department</option>
+      <option value="Billing">Billing Department</option>
+      <option value="OPD">OPD Department</option>
+      <option value="Nursing">Nursing Department</option>
+      <option value="ACCOUNTS">Accounts Department</option>
+    </select>
+  </div>
+
+  <div id="taskList"></div>
+
+  <script>
+    // APNA APPS SCRIPT WEB APP URL YAHAN PASTE KAREIN (/exec wala link)
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxhkpTUDBcGXvj1lQDngJyrnjtqnJBACq6ALnFh6vXPZXs67NEGcmy2IVp0N9ICPUod/exec";
+
+    const TOKEN = new URLSearchParams(window.location.search).get("token") || "";
+    let PROFILE = null;
+    let ALL_TASKS = [];
+    let alertedTasks = new Set();
+
+    // Direct API Caller (No Google Login / No Iframe Sandbox!)
+    async function callBackend(payload) {
+      const response = await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json();
+      if (data && data.error) throw new Error(data.error);
+      return data;
+    }
+
+    function speak(msg) {
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(msg);
+        u.lang = "en-IN";
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+
+    function typeCommandManual() {
+      if (!PROFILE) return;
+      const cmd = prompt("Enter command (Example: Assign task to Pratik open Borivali account by tomorrow 2 PM):");
+      if (cmd) handleCommandText(cmd);
+    }
+
+    function listenOnce(promptText, onHeard) {
+      const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!Recognition) {
+        const manual = prompt(promptText + " (Type here):");
+        if (manual) onHeard(manual);
+        return;
+      }
+
+      const rec = new Recognition();
+      rec.lang = "en-IN";
+      document.getElementById("micBtn").classList.add("listening");
+      document.getElementById("statusText").innerText = promptText;
+
+      let heard = false;
+      rec.onresult = (e) => {
+        heard = true;
+        onHeard(e.results[0][0].transcript);
+      };
+      rec.onerror = (e) => {
+        document.getElementById("micBtn").classList.remove("listening");
+        document.getElementById("statusText").innerText = "Mic Error: " + e.error;
+      };
+      rec.onend = () => {
+        document.getElementById("micBtn").classList.remove("listening");
+        if (!heard && document.getElementById("statusText").innerText.includes("Listening")) {
+          document.getElementById("statusText").innerText = "Tap SSO logo & speak clearly.";
+        }
+      };
+      rec.start();
+    }
+
+    function assignNewTaskVoice() {
+      if (!PROFILE) return;
+      listenOnce("Listening... Speak task OR say Summarize todays tasks", (spoken) => {
+        handleCommandText(spoken);
+      });
+    }
+
+    async function handleCommandText(spoken) {
+      const lower = spoken.toLowerCase();
+
+      if (lower.includes("summarize") || lower.includes("summary") || lower.includes("report") || lower.includes("status")) {
+        document.getElementById("statusText").innerText = "Generating summary...";
+        try {
+          const res = await callBackend({ action: "getSpokenAndWrittenSummary", userProfile: PROFILE });
+          document.getElementById("statusText").innerText = "Summary Ready";
+          const box = document.getElementById("summaryBox");
+          box.style.display = "block";
+          box.innerText = res.written;
+          speak(res.spoken);
+        } catch (err) {
+          document.getElementById("statusText").innerText = "Error: " + err.message;
+        }
+        return;
+      }
+
+      document.getElementById("summaryBox").style.display = "none";
+      document.getElementById("statusText").innerText = "Processing: " + spoken;
+
+      try {
+        const res = await callBackend({ action: "processVoiceTask", voiceText: spoken, userProfile: PROFILE });
+        const msg = `Task allocated to ${res.staff_name} until ${res.deadline_display}.`;
+        document.getElementById("statusText").innerText = "✅ " + msg;
+        speak(msg);
+        fetchTasks();
+
+        if (res.staff_phone) {
+          const rawMsg = `New Task Allocated (SSO Cancer Hospital)\nFrom: ${PROFILE.name}\nTask: ${res.task_desc}\nDeadline: ${res.deadline_display}`;
+          window.open(`https://wa.me/${res.staff_phone}?text=${encodeURIComponent(rawMsg)}`, "_blank");
+        }
+      } catch (err) {
+        document.getElementById("statusText").innerText = "Error: " + err.message;
+        alert("Error: " + err.message);
+      }
+    }
+
+    function extendTaskVoice(taskId, staffName) {
+      speak(`How much time should I extend for ${staffName}?`);
+      setTimeout(() => {
+        listenOnce("Speak new deadline (e.g. Tomorrow 12 PM)...", async (spoken) => {
+          document.getElementById("statusText").innerText = "Extending: " + spoken;
+          try {
+            const res = await callBackend({ action: "extendTaskByVoice", taskId: taskId, voiceInstruction: spoken, hodName: PROFILE.name });
+            const confirmMsg = `Extended for ${res.staff} till ${res.newDisplay}.`;
+            document.getElementById("statusText").innerText = confirmMsg;
+            speak(confirmMsg);
+            fetchTasks();
+          } catch (err) {
+            document.getElementById("statusText").innerText = "Error: " + err.message;
+          }
+        });
+      }, 1800);
+    }
+
+    async function completeTask(id) {
+      try {
+        await callBackend({ action: "markTaskDone", taskId: id });
+        speak("Task marked as completed.");
+        fetchTasks();
+      } catch (err) {
+        alert("Error: " + err.message);
+      }
+    }
+
+    async function fetchTasks() {
+      if (!PROFILE) return;
+      try {
+        ALL_TASKS = await callBackend({ action: "getVisibleTasks", userProfile: PROFILE });
+        renderTasks();
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function renderTasks() {
+      const container = document.getElementById("taskList");
+      container.innerHTML = "";
+      const filterDept = document.getElementById("deptFilter").value;
+      const now = new Date();
+
+      ALL_TASKS.forEach(t => {
+        if (PROFILE.role === "DIRECTOR" && filterDept !== "ALL" && t.dept.toUpperCase() !== filterDept.toUpperCase()) return;
+
+        const due = new Date(t.deadlineIso);
+        if (t.status !== "Done" && !isNaN(due) && now >= due && !alertedTasks.has(t.id)) {
+          alertedTasks.add(t.id);
+          speak(`Attention. Time is up for ${t.staff} task: ${t.desc}`);
+        }
+
+        const cls = t.status === "Done" ? "done" : (t.status === "Extended" ? "extended" : "");
+        const div = document.createElement("div");
+        div.className = "card " + cls;
+        div.innerHTML = `
+          <div class="card-top">
+            <span><b>${t.staff}</b> • ${t.dept} (By ${t.assignedBy})</span>
+            <span><b>${t.status}</b></span>
+          </div>
+          <div class="task-title">${t.desc}</div>
+          <div style="font-size:12px; color:#b2ebf2;">Deadline: ${t.deadlineDisp}</div>
+          ${t.status !== "Done" ? `
+            <div class="btns">
+              <button class="act btn-done" onclick="completeTask('${t.id}')">✅ Done</button>
+              <button class="act btn-ext" onclick="extendTaskVoice('${t.id}', '${t.staff}')">⏳ Extend</button>
+              <a class="btn btn-call" href="tel:+${t.phone}">📞 Call</a>
+            </div>` : ""}
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    async function initApp() {
+      if (!TOKEN) {
+        document.getElementById("userBadge").innerText = "Missing Token";
+        document.getElementById("statusText").innerText = "Add ?token=DIR-SANKET or ?token=HOD-ACCOUNTS to URL";
+        return;
+      }
+      document.getElementById("statusText").innerText = "Connecting to SSO Server...";
+      try {
+        const prof = await callBackend({ action: "getUserProfile", token: TOKEN });
+        if (!prof || !prof.valid) {
+          document.getElementById("userBadge").innerText = "Invalid Access Link";
+          document.getElementById("statusText").innerText = "Token not found in Users sheet.";
+          return;
+        }
+        PROFILE = prof;
+        document.getElementById("userBadge").innerText = `${prof.name} (${prof.role === "DIRECTOR" ? "Master Access" : prof.dept + " HOD"})`;
+        document.getElementById("statusText").innerText = "Tap the SSO emblem to speak command";
+        if (prof.role === "DIRECTOR") document.getElementById("directorFilterBox").style.display = "block";
+        fetchTasks();
+        setInterval(fetchTasks, 20000);
+      } catch (err) {
+        document.getElementById("userBadge").innerText = "Connection Error";
+        document.getElementById("statusText").innerText = err.message;
+      }
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
