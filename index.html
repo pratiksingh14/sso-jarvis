@@ -135,44 +135,25 @@
       return data;
     }
 
-        let SELECTED_VOICE = null;
-
-    function loadBestMaleVoice() {
-      const voices = window.speechSynthesis.getVoices();
-      if (!voices.length) return;
-
-      // Exact natural male voices priority (no robotic stretch)
-      SELECTED_VOICE =
-        voices.find(v => v.name.includes("Google UK English Male")) ||
-        voices.find(v => v.name.includes("Microsoft George") || v.name.includes("Microsoft Ryan") || v.name.includes("Microsoft Guy")) ||
-        voices.find(v => /daniel|arthur|oliver|rishi|aaron|alex|david|mark/i.test(v.name) && v.lang.startsWith("en")) ||
-        voices.find(v => v.lang === "en-GB") ||
-        voices.find(v => v.lang.startsWith("en"));
-    }
-
-    if (window.speechSynthesis) {
-      loadBestMaleVoice();
-      window.speechSynthesis.onvoiceschanged = loadBestMaleVoice;
-    }
+        let currentAudio = null;
+    const listeningAudio = new Audio("listening.mp3");
 
     function speak(msg) {
       try {
-        window.speechSynthesis.cancel();
-        if (!SELECTED_VOICE) loadBestMaleVoice();
-
-        const u = new SpeechSynthesisUtterance(msg);
-        if (SELECTED_VOICE) {
-          u.voice = SELECTED_VOICE;
-          u.lang = SELECTED_VOICE.lang;
-        } else {
-          u.lang = "en-GB";
+        if (currentAudio) {
+          currentAudio.pause();
+          currentAudio = null;
         }
-        u.pitch = 0.96; // Natural crisp tone (no robotic distortion)
-        u.rate = 1.02; // Smooth, confident Jarvis pacing
-        window.speechSynthesis.speak(u);
+        // Deep British Male Studio Voice (Brian)
+        const audioUrl = "https://api.streamelements.com/kappa/v2/speech?voice=Brian&text=" + encodeURIComponent(msg);
+        currentAudio = new Audio(audioUrl);
+        currentAudio.play().catch(() => {
+          const u = new SpeechSynthesisUtterance(msg);
+          u.lang = "en-GB";
+          window.speechSynthesis.speak(u);
+        });
       } catch (e) {}
     }
-
 
     function typeCommandManual() {
       if (!PROFILE) return;
@@ -213,11 +194,18 @@
 
     function assignNewTaskVoice() {
       if (!PROFILE) return;
-      listenOnce("Listening... Speak task OR say Summarize todays tasks", (spoken) => {
-        handleCommandText(spoken);
-      });
-    }
+      listeningAudio.currentTime = 0;
+      listeningAudio.play().catch(() => {});
+      document.getElementById("micBtn").classList.add("listening");
+      document.getElementById("statusText").innerText = "Yes, I am listening...";
 
+      // MP3 khatam hote hi mic start hoga taaki mic khud ki aavaj na sune
+      setTimeout(() => {
+        listenOnce("Listening... Speak task OR say Summarize my day", (spoken) => {
+          handleCommandText(spoken);
+        });
+      }, 1500);
+    }
     async function handleCommandText(spoken) {
       const lower = spoken.toLowerCase();
 
