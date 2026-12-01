@@ -139,9 +139,26 @@
       try {
         window.speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(msg);
-        u.lang = "en-IN";
+        const voices = window.speechSynthesis.getVoices();
+
+        // Deep Male Voice Priority (UK/Indian/US Male)
+        const deepVoice =
+          voices.find(v => /daniel|rishi|male|uk english male|google uk english male|david|mark|alex/i.test(v.name) && v.lang.includes("en")) ||
+          voices.find(v => v.lang === "en-GB") ||
+          voices.find(v => v.lang === "en-IN");
+
+        if (deepVoice) u.voice = deepVoice;
+        u.lang = deepVoice ? deepVoice.lang : "en-GB";
+        u.pitch = 0.78; // 1.0 normal hota hai — 0.78 se aavaj deep aur heavy banti hai
+        u.rate = 0.94; // Thoda calm aur authoritative speed
+
         window.speechSynthesis.speak(u);
       } catch (e) {}
+    }
+
+    // Android Chrome mein voices preload karne ke liye zaroori line
+    if (window.speechSynthesis) {
+      window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
     }
 
     function typeCommandManual() {
