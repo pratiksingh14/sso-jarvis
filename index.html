@@ -191,9 +191,18 @@
     async function handleCommandText(spoken) {
       const lower = spoken.toLowerCase();
 
-      if (lower.includes("summarize") || lower.includes("summary") || lower.includes("report") || lower.includes("status")) {
+      if (
+        lower.includes("summarize") ||
+        lower.includes("summarise") ||
+        lower.includes("summary") ||
+        lower.includes("my day") ||
+        lower.includes("report") ||
+        lower.includes("status") ||
+        lower.includes("brief")
+      ) {
         document.getElementById("statusText").innerText = "Generating summary...";
-        try {
+
+      try {
           const res = await callBackend({ action: "getSpokenAndWrittenSummary", userProfile: PROFILE });
           document.getElementById("statusText").innerText = "Summary Ready";
           const box = document.getElementById("summaryBox");
