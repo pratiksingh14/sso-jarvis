@@ -135,24 +135,25 @@
       return data;
     }
 
-        let currentAudio = null;
-    const listeningAudio = new Audio("listening.mp3");
+       let currentAudio = null;
+    const listeningAudio = new Audio("./listening.mp3");
+    listeningAudio.preload = "auto";
 
-    function speak(msg) {
+    async function speak(msg) {
       try {
         if (currentAudio) {
           currentAudio.pause();
           currentAudio = null;
         }
-        // Deep British Male Studio Voice (Brian)
-        const audioUrl = "https://api.streamelements.com/kappa/v2/speech?voice=Brian&text=" + encodeURIComponent(msg);
-        currentAudio = new Audio(audioUrl);
-        currentAudio.play().catch(() => {
-          const u = new SpeechSynthesisUtterance(msg);
-          u.lang = "en-GB";
-          window.speechSynthesis.speak(u);
-        });
-      } catch (e) {}
+        const res = await fetch(APPS_SCRIPT_URL + "?text=" + encodeURIComponent(msg));
+        const data = await res.json();
+        if (data && data.audioBase64) {
+          currentAudio = new Audio("data:audio/mp3;base64," + data.audioBase64);
+          currentAudio.play().catch((err) => console.error(err));
+        }
+      } catch (e) {
+        console.error("TTS Error:", e);
+      }
     }
 
     function typeCommandManual() {
@@ -191,20 +192,22 @@
       };
       rec.start();
     }
-
-    function assignNewTaskVoice() {
+function assignNewTaskVoice() {
       if (!PROFILE) return;
-      listeningAudio.currentTime = 0;
-      listeningAudio.play().catch(() => {});
       document.getElementById("micBtn").classList.add("listening");
       document.getElementById("statusText").innerText = "Yes, I am listening...";
 
-      // MP3 khatam hote hi mic start hoga taaki mic khud ki aavaj na sune
-      setTimeout(() => {
+      listeningAudio.currentTime = 0;
+      listeningAudio.onended = () => {
         listenOnce("Listening... Speak task OR say Summarize my day", (spoken) => {
           handleCommandText(spoken);
         });
-      }, 1500);
+      };
+      listeningAudio.play().catch(() => {
+        listenOnce("Listening... Speak task OR say Summarize my day", (spoken) => {
+          handleCommandText(spoken);
+        });
+      });
     }
     async function handleCommandText(spoken) {
       const lower = spoken.toLowerCase();
