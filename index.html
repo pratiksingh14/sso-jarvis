@@ -135,31 +135,44 @@
       return data;
     }
 
+        let SELECTED_VOICE = null;
+
+    function loadBestMaleVoice() {
+      const voices = window.speechSynthesis.getVoices();
+      if (!voices.length) return;
+
+      // Exact natural male voices priority (no robotic stretch)
+      SELECTED_VOICE =
+        voices.find(v => v.name.includes("Google UK English Male")) ||
+        voices.find(v => v.name.includes("Microsoft George") || v.name.includes("Microsoft Ryan") || v.name.includes("Microsoft Guy")) ||
+        voices.find(v => /daniel|arthur|oliver|rishi|aaron|alex|david|mark/i.test(v.name) && v.lang.startsWith("en")) ||
+        voices.find(v => v.lang === "en-GB") ||
+        voices.find(v => v.lang.startsWith("en"));
+    }
+
+    if (window.speechSynthesis) {
+      loadBestMaleVoice();
+      window.speechSynthesis.onvoiceschanged = loadBestMaleVoice;
+    }
+
     function speak(msg) {
       try {
         window.speechSynthesis.cancel();
+        if (!SELECTED_VOICE) loadBestMaleVoice();
+
         const u = new SpeechSynthesisUtterance(msg);
-        const voices = window.speechSynthesis.getVoices();
-
-        // Deep Male Voice Priority (UK/Indian/US Male)
-        const deepVoice =
-          voices.find(v => /daniel|rishi|male|uk english male|google uk english male|david|mark|alex/i.test(v.name) && v.lang.includes("en")) ||
-          voices.find(v => v.lang === "en-GB") ||
-          voices.find(v => v.lang === "en-IN");
-
-        if (deepVoice) u.voice = deepVoice;
-        u.lang = deepVoice ? deepVoice.lang : "en-GB";
-        u.pitch = 0.78; // 1.0 normal hota hai — 0.78 se aavaj deep aur heavy banti hai
-        u.rate = 0.94; // Thoda calm aur authoritative speed
-
+        if (SELECTED_VOICE) {
+          u.voice = SELECTED_VOICE;
+          u.lang = SELECTED_VOICE.lang;
+        } else {
+          u.lang = "en-GB";
+        }
+        u.pitch = 0.96; // Natural crisp tone (no robotic distortion)
+        u.rate = 1.02; // Smooth, confident Jarvis pacing
         window.speechSynthesis.speak(u);
       } catch (e) {}
     }
 
-    // Android Chrome mein voices preload karne ke liye zaroori line
-    if (window.speechSynthesis) {
-      window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
-    }
 
     function typeCommandManual() {
       if (!PROFILE) return;
