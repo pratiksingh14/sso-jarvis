@@ -115,7 +115,6 @@
   <div id="taskList"></div>
 
   <script>
-    // APNA APPS SCRIPT WEB APP URL YAHAN PASTE KAREIN (/exec wala link)
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxhkpTUDBcGXvj1lQDngJyrnjtqnJBACq6ALnFh6vXPZXs67NEGcmy2IVp0N9ICPUod/exec";
 
     const TOKEN = new URLSearchParams(window.location.search).get("token") || "";
@@ -123,7 +122,11 @@
     let ALL_TASKS = [];
     let alertedTasks = new Set();
 
-    // Direct API Caller (No Google Login / No Iframe Sandbox!)
+    // Single reusable audio player unlocked on tap (prevents Android Chrome autoplay block)
+    const ttsPlayer = new Audio();
+    const listeningAudio = new Audio("./listening.mp3");
+    listeningAudio.preload = "auto";
+
     async function callBackend(payload) {
       const response = await fetch(APPS_SCRIPT_URL, {
         method: "POST",
@@ -135,29 +138,28 @@
       return data;
     }
 
-       let currentAudio = null;
-    const listeningAudio = new Audio("./listening.mp3");
-    listeningAudio.preload = "auto";
-
     async function speak(msg) {
       try {
-        if (currentAudio) {
-          currentAudio.pause();
-          currentAudio = null;
-        }
+        ttsPlayer.pause();
         const res = await fetch(APPS_SCRIPT_URL + "?text=" + encodeURIComponent(msg));
         const data = await res.json();
         if (data && data.audioBase64) {
-          currentAudio = new Audio("data:audio/mp3;base64," + data.audioBase64);
-          currentAudio.play().catch((err) => console.error(err));
+          ttsPlayer.src = "data:audio/mp3;base64," + data.audioBase64;
+          await ttsPlayer.play();
+          return;
         }
       } catch (e) {
-        console.error("TTS Error:", e);
+        console.error("Neural TTS Error:", e);
       }
+      const u = new SpeechSynthesisUtterance(msg);
+      u.lang = "en-GB";
+      window.speechSynthesis.speak(u);
     }
 
     function typeCommandManual() {
       if (!PROFILE) return;
+      ttsPlayer.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+      ttsPlayer.play().catch(() => {});
       const cmd = prompt("Enter command (Example: Assign task to Pratik open Borivali account by tomorrow 2 PM):");
       if (cmd) handleCommandText(cmd);
     }
@@ -192,8 +194,13 @@
       };
       rec.start();
     }
-function assignNewTaskVoice() {
+
+    function assignNewTaskVoice() {
       if (!PROFILE) return;
+      // Unlock audio player immediately inside user gesture
+      ttsPlayer.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+      ttsPlayer.play().catch(() => {});
+
       document.getElementById("micBtn").classList.add("listening");
       document.getElementById("statusText").innerText = "Yes, I am listening...";
 
@@ -209,6 +216,7 @@ function assignNewTaskVoice() {
         });
       });
     }
+
     async function handleCommandText(spoken) {
       const lower = spoken.toLowerCase();
 
@@ -219,11 +227,11 @@ function assignNewTaskVoice() {
         lower.includes("my day") ||
         lower.includes("report") ||
         lower.includes("status") ||
-        lower.includes("brief")
+        lower.includes("brief") ||
+        lower.includes("pending")
       ) {
         document.getElementById("statusText").innerText = "Generating summary...";
-
-      try {
+        try {
           const res = await callBackend({ action: "getSpokenAndWrittenSummary", userProfile: PROFILE });
           document.getElementById("statusText").innerText = "Summary Ready";
           const box = document.getElementById("summaryBox");
@@ -241,15 +249,21 @@ function assignNewTaskVoice() {
 
       try {
         const res = await callBackend({ action: "processVoiceTask", voiceText: spoken, userProfile: PROFILE });
-        const msg = `Task allocated to ${res.staff_name} until ${res.deadline_display}.`;
+
+        // Backend guard fallback if summary intent was detected server-side
+        if (res.isSummary) {
+          document.getElementById("statusText").innerText = "Summary Ready";
+          const box = document.getElementById("summaryBox");
+          box.style.display = "block";
+          box.innerText = res.written;
+          speak(res.spokenReply);
+          return;
+        }
+
+        const msg = res.spokenReply || "Task allocated successfully.";
         document.getElementById("statusText").innerText = "✅ " + msg;
         speak(msg);
         fetchTasks();
-
-        if (res.staff_phone) {
-          const rawMsg = `New Task Allocated (SSO Cancer Hospital)\nFrom: ${PROFILE.name}\nTask: ${res.task_desc}\nDeadline: ${res.deadline_display}`;
-          window.open(`https://wa.me/${res.staff_phone}?text=${encodeURIComponent(rawMsg)}`, "_blank");
-        }
       } catch (err) {
         document.getElementById("statusText").innerText = "Error: " + err.message;
         alert("Error: " + err.message);
@@ -257,6 +271,8 @@ function assignNewTaskVoice() {
     }
 
     function extendTaskVoice(taskId, staffName) {
+      ttsPlayer.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+      ttsPlayer.play().catch(() => {});
       speak(`How much time should I extend for ${staffName}?`);
       setTimeout(() => {
         listenOnce("Speak new deadline (e.g. Tomorrow 12 PM)...", async (spoken) => {
@@ -271,10 +287,12 @@ function assignNewTaskVoice() {
             document.getElementById("statusText").innerText = "Error: " + err.message;
           }
         });
-      }, 1800);
+      }, 2200);
     }
 
     async function completeTask(id) {
+      ttsPlayer.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+      ttsPlayer.play().catch(() => {});
       try {
         await callBackend({ action: "markTaskDone", taskId: id });
         speak("Task marked as completed.");
