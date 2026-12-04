@@ -121,6 +121,40 @@
     let PROFILE = null;
     let ALL_TASKS = [];
     let alertedTasks = new Set();
+    let catchUpSpoken = false;
+    let pendingCatchUpMsg = "";
+
+    function runCatchUpBriefing() {
+      const now = new Date();
+      const overdueTasks = ALL_TASKS.filter(t => {
+        if (t.status === "Done") return false;
+        const due = new Date(t.deadlineIso);
+        return !isNaN(due) && now >= due;
+      });
+
+      if (overdueTasks.length === 0) return;
+
+      overdueTasks.forEach(t => alertedTasks.add(t.id));
+
+      const count = overdueTasks.length;
+      const names = overdueTasks.slice(0, 2).map(t => t.staff).join(" and ");
+      pendingCatchUpMsg = `Welcome back. ${count} ${count === 1 ? "task" : "tasks"} crossed the deadline while you were away, including ${names}.`;
+
+      document.getElementById("statusText").innerText = `⚠️ ${count} Overdue Task(s) — Tap anywhere for Voice Briefing`;
+
+      speak(pendingCatchUpMsg).then(() => {
+        catchUpSpoken = true;
+      }).catch(() => {});
+    }
+
+    document.addEventListener("pointerdown", () => {
+      if (pendingCatchUpMsg && !catchUpSpoken) {
+        catchUpSpoken = true;
+        ttsPlayer.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+        ttsPlayer.play().catch(() => {});
+        speak(pendingCatchUpMsg);
+      }
+    }, { once: true });
 
     // Single reusable audio player unlocked on tap (prevents Android Chrome autoplay block)
     const ttsPlayer = new Audio();
@@ -366,7 +400,8 @@
         document.getElementById("userBadge").innerText = `${prof.name} (${prof.role === "DIRECTOR" ? "Master Access" : prof.dept + " HOD"})`;
         document.getElementById("statusText").innerText = "Tap the SSO emblem to speak command";
         if (prof.role === "DIRECTOR") document.getElementById("directorFilterBox").style.display = "block";
-        fetchTasks();
+        await fetchTasks();
+        runCatchUpBriefing();
         setInterval(fetchTasks, 20000);
       } catch (err) {
         document.getElementById("userBadge").innerText = "Connection Error";
