@@ -98,6 +98,12 @@
   </div>
 
   <div id="statusText" class="status">Initializing...</div>
+  <div style="max-width:260px; margin:0 auto 10px auto;">
+    <select id="voiceLang" style="margin-bottom:0; text-align:center; font-weight:600;">
+      <option value="en-IN">🎙️ Voice: English / Hinglish</option>
+      <option value="hi-IN">🎙️ Voice: हिंदी (Hindi)</option>
+    </select>
+  </div>
   <button class="type-btn" onclick="typeCommandManual()">Type Command / Fallback</button>
   <div id="summaryBox" class="summary-box"></div>
 
@@ -207,7 +213,7 @@
       }
 
       const rec = new Recognition();
-      rec.lang = "en-IN";
+      rec.lang = document.getElementById("voiceLang").value || "en-IN";
       document.getElementById("micBtn").classList.add("listening");
       document.getElementById("statusText").innerText = promptText;
 
@@ -262,7 +268,12 @@
         lower.includes("report") ||
         lower.includes("status") ||
         lower.includes("brief") ||
-        lower.includes("pending")
+        lower.includes("pending") ||
+        spoken.includes("समरी") ||
+        spoken.includes("सारांश") ||
+        spoken.includes("रिपोर्ट") ||
+        spoken.includes("आज के काम") ||
+        spoken.includes("हिसाब")
       ) {
         document.getElementById("statusText").innerText = "Generating summary...";
         try {
@@ -309,7 +320,7 @@
       ttsPlayer.play().catch(() => {});
       speak(`How much time should I extend for ${staffName}?`);
       setTimeout(() => {
-        listenOnce("Speak new deadline (e.g. Tomorrow 12 PM)...", async (spoken) => {
+        listenOnce("Speak new deadline (e.g. Tomorrow 12 PM / कल दोपहर 12 बजे)...", async (spoken) => {
           document.getElementById("statusText").innerText = "Extending: " + spoken;
           try {
             const res = await callBackend({ action: "extendTaskByVoice", taskId: taskId, voiceInstruction: spoken, hodName: PROFILE.name });
