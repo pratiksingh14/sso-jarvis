@@ -296,7 +296,9 @@
                 return;
               }
 
-              const msg = res.spoken_reply || `Task allocated to ${res.staff_name} until ${res.deadline_display}.`;
+              const staffName = res.staff_name || res.staff || res.assignedTo || "team member";
+const dueTime = res.deadline_display || res.deadlineDisp || res.deadline || "Today, 6:00 PM";
+const msg = res.spoken_reply || res.spoken || `Task allocated to ${staffName} until ${dueTime}.`;
               document.getElementById("statusText").innerText = msg;
               speak(msg);
               await fetchTasks();
@@ -370,7 +372,9 @@
 
       try {
         const res = await callBackend({ action: "processVoiceTask", voiceText: spoken, userProfile: PROFILE });
-        const msg = res.spoken_reply || `Task allocated to ${res.staff_name} until ${res.deadline_display}.`;
+        const staffName = res.staff_name || res.staff || res.assignedTo || "team member";
+const dueTime = res.deadline_display || res.deadlineDisp || res.deadline || "Today, 6:00 PM";
+const msg = res.spoken_reply || res.spoken || `Task allocated to ${staffName} until ${dueTime}.`;
         document.getElementById("statusText").innerText = msg;
         speak(msg);
         await fetchTasks();
