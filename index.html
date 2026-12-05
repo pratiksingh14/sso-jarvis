@@ -253,6 +253,68 @@
       rec.start();
     }
 
+    async function recordAndSendNativeAudio() {
+      if (!navigator.mediaDevices || !window.MediaRecorder) {
+        listenOnce("Listening... Speak task OR say Summarize my day", (spoken) => handleCommandText(spoken));
+        return;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mimeType = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "audio/mp4";
+        const recorder = new MediaRecorder(stream, { mimeType });
+        const chunks = [];
+
+        document.getElementById("micBtn").classList.add("listening");
+        document.getElementById("statusText").innerText = "🎙️ Recording (Speak now — auto-stops in 6s)...";
+
+        recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+
+        recorder.onstop = async () => {
+          stream.getTracks().forEach(t => t.stop());
+          document.getElementById("micBtn").classList.remove("listening");
+          document.getElementById("statusText").innerText = "🧠 Processing Hospital Audio...";
+
+          const blob = new Blob(chunks, { type: mimeType });
+          const reader = new FileReader();
+          reader.onloadend = async () => {
+            const base64Audio = reader.result.split(",")[1];
+            try {
+              const res = await callBackend({
+                action: "processVoiceAudio",
+                audioBase64: base64Audio,
+                mimeType: mimeType,
+                userProfile: PROFILE
+              });
+
+              if (res.isSummary) {
+                document.getElementById("statusText").innerText = "Summary Ready";
+                const box = document.getElementById("summaryBox");
+                box.style.display = "block";
+                box.innerText = res.written;
+                speak(res.spoken);
+                return;
+              }
+
+              const msg = res.spoken_reply || `Task allocated to ${res.staff_name} until ${res.deadline_display}.`;
+              document.getElementById("statusText").innerText = msg;
+              speak(msg);
+              await fetchTasks();
+            } catch (err) {
+              document.getElementById("statusText").innerText = "Error: " + err.message;
+            }
+          };
+          reader.readAsDataURL(blob);
+        };
+
+        recorder.start();
+        setTimeout(() => { if (recorder.state === "recording") recorder.stop(); }, 6000);
+      } catch (err) {
+        document.getElementById("micBtn").classList.remove("listening");
+        document.getElementById("statusText").innerText = "Mic access denied. Use Type button.";
+      }
+    }
+
     function assignNewTaskVoice() {
       if (!PROFILE) {
         alert("Please verify OTP first.");
@@ -263,19 +325,14 @@
 
       jarvisAudio.onended = () => {
         jarvisAudio.onended = null;
-        listenOnce("Listening... Speak task OR say Summarize my day", (spoken) => {
-          handleCommandText(spoken);
-        });
+        recordAndSendNativeAudio();
       };
       jarvisAudio.src = "./listening.mp3";
       jarvisAudio.play().catch(() => {
         jarvisAudio.onended = null;
-        listenOnce("Listening... Speak task OR say Summarize my day", (spoken) => {
-          handleCommandText(spoken);
-        });
+        recordAndSendNativeAudio();
       });
     }
-
     async function handleCommandText(spoken) {
       const lower = spoken.toLowerCase();
 
