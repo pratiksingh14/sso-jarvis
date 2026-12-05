@@ -1,16 +1,13 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SSO Cancer Hospital — J.A.R.V.I.S.</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Ccircle cx='60' cy='60' r='58' fill='%2304101e' stroke='%2300e5ff' stroke-width='4'/%3E%3Crect x='22' y='36' width='76' height='48' rx='6' fill='%23ffffff'/%3E%3Ctext x='60' y='69' font-family='Arial,sans-serif' font-weight='900' font-size='28' text-anchor='middle'%3E%3Ctspan fill='%234B1D8C'%3ES%3C/tspan%3E%3Ctspan fill='%231375BC'%3ES%3C/tspan%3E%3Ctspan fill='%23D94E1F'%3EO%3C/tspan%3E%3C/text%3E%3C/svg%3E">
-  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Ccircle cx='60' cy='60' r='58' fill='%2304101e' stroke='%2300e5ff' stroke-width='4'/%3E%3Crect x='22' y='36' width='76' height='48' rx='6' fill='%23ffffff'/%3E%3Ctext x='60' y='69' font-family='Arial,sans-serif' font-weight='900' font-size='28' text-anchor='middle'%3E%3Ctspan fill='%234B1D8C'%3ES%3C/tspan%3E%3Ctspan fill='%231375BC'%3ES%3C/tspan%3E%3Ctspan fill='%23D94E1F'%3EO%3C/tspan%3E%3C/text%3E%3C/svg%3E">
   <style>
     body { background: #030b14; color: #e0f7fa; font-family: 'Segoe UI', sans-serif; margin: 0; padding: 14px; }
     .header { text-align: center; border-bottom: 1px solid #00e5ff33; padding-bottom: 10px; }
     .badge { background: #00e5ff1a; color: #00e5ff; padding: 4px 12px; border-radius: 14px; font-size: 12px; font-weight: 600; display: inline-block; margin-top: 4px; }
-
     .reactor-wrap {
       position: relative; width: 196px; height: 196px; margin: 18px auto 12px auto;
       display: flex; align-items: center; justify-content: center; cursor: pointer;
@@ -43,7 +40,7 @@
     .reactor-wrap.listening .sso-core { transform: scale(1.03); }
     @keyframes spinSlow { 100% { transform: rotate(360deg); } }
 
-    .status { text-align: center; font-size: 14px; color: #80deea; min-height: 22px; margin-bottom: 10px; }
+    .status { text-align: center; font-size: 13.5px; color: #80deea; min-height: 22px; margin-bottom: 10px; }
     .type-btn {
       display: block; margin: 0 auto 12px auto; background: #07192c; color: #00e5ff;
       border: 1px solid #00e5ff66; padding: 6px 14px; border-radius: 16px; font-size: 12px; cursor: pointer;
@@ -75,7 +72,6 @@
     <span id="userBadge" class="badge">Authenticating...</span>
   </div>
 
-  <!-- Full Brand Round Voice Button -->
   <div id="micBtn" class="reactor-wrap" onclick="assignNewTaskVoice()">
     <div class="outer-ring"></div>
     <div class="glow-ring"></div>
@@ -98,14 +94,27 @@
   </div>
 
   <div id="statusText" class="status">Initializing...</div>
+
   <div style="max-width:260px; margin:0 auto 10px auto;">
     <select id="voiceLang" style="margin-bottom:0; text-align:center; font-weight:600;">
       <option value="en-IN">🎙️ Voice: English / Hinglish</option>
       <option value="hi-IN">🎙️ Voice: हिंदी (Hindi)</option>
     </select>
   </div>
+
   <button class="type-btn" onclick="typeCommandManual()">Type Command / Fallback</button>
   <div id="summaryBox" class="summary-box"></div>
+
+  <!-- 6-Digit OTP Login Box (14-Hour Session) -->
+  <div id="otpBox" style="display:none; background:#07192c; border:1px solid #00e5ff; border-radius:10px; padding:16px; margin-bottom:14px; text-align:center;">
+    <div style="font-size:14px; font-weight:bold; color:#00e5ff; margin-bottom:6px;">🔐 Security Verification Required</div>
+    <div id="otpSubText" style="font-size:12px; color:#b2ebf2; margin-bottom:12px;">Verify your identity to unlock SSO J.A.R.V.I.S. for 14 hours.</div>
+    <button id="sendOtpBtn" class="act btn-call" style="width:100%; padding:10px; font-size:13px;" onclick="requestOtpCode()">📲 Send 6-Digit OTP</button>
+    <div id="otpVerifyRow" style="display:none; margin-top:10px;">
+      <input id="otpInput" type="number" placeholder="Enter 6-digit OTP" style="width:100%; box-sizing:border-box; padding:10px; border-radius:6px; border:1px solid #00e5ff; background:#030b14; color:#fff; font-size:16px; text-align:center; margin-bottom:8px;">
+      <button class="act btn-done" style="width:100%; padding:10px; font-size:13px;" onclick="submitOtpCode()">✅ Verify & Unlock (14 Hrs)</button>
+    </div>
+  </div>
 
   <div id="directorFilterBox" style="display:none;">
     <select id="deptFilter" onchange="renderTasks()">
@@ -115,20 +124,62 @@
       <option value="OPD">OPD Department</option>
       <option value="Nursing">Nursing Department</option>
       <option value="ACCOUNTS">Accounts Department</option>
+      <option value="Marketing">Marketing Department</option>
     </select>
   </div>
 
   <div id="taskList"></div>
 
   <script>
+    // APNA GOOGLE APPS SCRIPT WEB APP /exec URL YAHAN DALEIN:
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxhkpTUDBcGXvj1lQDngJyrnjtqnJBACq6ALnFh6vXPZXs67NEGcmy2IVp0N9ICPUod/exec";
 
     const TOKEN = new URLSearchParams(window.location.search).get("token") || "";
+    const SESSION_HOURS = 14;
+
     let PROFILE = null;
     let ALL_TASKS = [];
     let alertedTasks = new Set();
     let catchUpSpoken = false;
     let pendingCatchUpMsg = "";
+
+    // Unified Audio Player (Works smoothly on both iPhone Safari & Android Chrome)
+    const jarvisAudio = new Audio();
+
+    function unlockSafariAudio() {
+      jarvisAudio.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+      jarvisAudio.play().catch(() => {});
+    }
+
+    async function callBackend(payload) {
+      const res = await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (data && data.error) throw new Error(data.error);
+      return data;
+    }
+
+    async function speak(msg) {
+      try {
+        jarvisAudio.onended = null;
+        jarvisAudio.pause();
+        const res = await fetch(APPS_SCRIPT_URL + "?text=" + encodeURIComponent(msg));
+        const data = await res.json();
+        if (data && data.audioBase64) {
+          jarvisAudio.src = "data:audio/mp3;base64," + data.audioBase64;
+          await jarvisAudio.play();
+          return;
+        }
+      } catch (e) {
+        console.error("Neural TTS Error:", e);
+      }
+      const u = new SpeechSynthesisUtterance(msg);
+      u.lang = "en-GB";
+      window.speechSynthesis.speak(u);
+    }
 
     function runCatchUpBriefing() {
       const now = new Date();
@@ -156,51 +207,18 @@
     document.addEventListener("pointerdown", () => {
       if (pendingCatchUpMsg && !catchUpSpoken) {
         catchUpSpoken = true;
-        ttsPlayer.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
-        ttsPlayer.play().catch(() => {});
+        unlockSafariAudio();
         speak(pendingCatchUpMsg);
       }
     }, { once: true });
 
-    // Single reusable audio player unlocked on tap (prevents Android Chrome autoplay block)
-    const ttsPlayer = new Audio();
-    const listeningAudio = new Audio("./listening.mp3");
-    listeningAudio.preload = "auto";
-
-    async function callBackend(payload) {
-      const response = await fetch(APPS_SCRIPT_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload)
-      });
-      const data = await response.json();
-      if (data && data.error) throw new Error(data.error);
-      return data;
-    }
-
-    async function speak(msg) {
-      try {
-        ttsPlayer.pause();
-        const res = await fetch(APPS_SCRIPT_URL + "?text=" + encodeURIComponent(msg));
-        const data = await res.json();
-        if (data && data.audioBase64) {
-          ttsPlayer.src = "data:audio/mp3;base64," + data.audioBase64;
-          await ttsPlayer.play();
-          return;
-        }
-      } catch (e) {
-        console.error("Neural TTS Error:", e);
-      }
-      const u = new SpeechSynthesisUtterance(msg);
-      u.lang = "en-GB";
-      window.speechSynthesis.speak(u);
-    }
-
     function typeCommandManual() {
-      if (!PROFILE) return;
-      ttsPlayer.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
-      ttsPlayer.play().catch(() => {});
-      const cmd = prompt("Enter command (Example: Assign task to Pratik open Borivali account by tomorrow 2 PM):");
+      if (!PROFILE) {
+        alert("Please complete OTP verification first.");
+        return;
+      }
+      unlockSafariAudio();
+      const cmd = prompt("Enter command (Example: Assign task to Ramesh check billing by 7 PM OR Summarize todays tasks):");
       if (cmd) handleCommandText(cmd);
     }
 
@@ -224,33 +242,34 @@
       };
       rec.onerror = (e) => {
         document.getElementById("micBtn").classList.remove("listening");
-        document.getElementById("statusText").innerText = "Mic Error: " + e.error;
+        document.getElementById("statusText").innerText = "Mic blocked (" + e.error + ") - use Type button or Allow Mic.";
       };
       rec.onend = () => {
         document.getElementById("micBtn").classList.remove("listening");
-        if (!heard && document.getElementById("statusText").innerText.includes("Listening")) {
-          document.getElementById("statusText").innerText = "Tap SSO logo & speak clearly.";
+        if (!heard && document.getElementById("statusText").innerText.indexOf("Listening") !== -1) {
+          document.getElementById("statusText").innerText = "No voice detected. Tap logo or use Type button.";
         }
       };
       rec.start();
     }
 
     function assignNewTaskVoice() {
-      if (!PROFILE) return;
-      // Unlock audio player immediately inside user gesture
-      ttsPlayer.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
-      ttsPlayer.play().catch(() => {});
-
+      if (!PROFILE) {
+        alert("Please verify OTP first.");
+        return;
+      }
       document.getElementById("micBtn").classList.add("listening");
       document.getElementById("statusText").innerText = "Yes, I am listening...";
 
-      listeningAudio.currentTime = 0;
-      listeningAudio.onended = () => {
+      jarvisAudio.onended = () => {
+        jarvisAudio.onended = null;
         listenOnce("Listening... Speak task OR say Summarize my day", (spoken) => {
           handleCommandText(spoken);
         });
       };
-      listeningAudio.play().catch(() => {
+      jarvisAudio.src = "./listening.mp3";
+      jarvisAudio.play().catch(() => {
+        jarvisAudio.onended = null;
         listenOnce("Listening... Speak task OR say Summarize my day", (spoken) => {
           handleCommandText(spoken);
         });
@@ -294,21 +313,15 @@
 
       try {
         const res = await callBackend({ action: "processVoiceTask", voiceText: spoken, userProfile: PROFILE });
-
-        // Backend guard fallback if summary intent was detected server-side
-        if (res.isSummary) {
-          document.getElementById("statusText").innerText = "Summary Ready";
-          const box = document.getElementById("summaryBox");
-          box.style.display = "block";
-          box.innerText = res.written;
-          speak(res.spokenReply);
-          return;
-        }
-
-        const msg = res.spokenReply || "Task allocated successfully.";
-        document.getElementById("statusText").innerText = "✅ " + msg;
+        const msg = res.spoken_reply || `Task allocated to ${res.staff_name} until ${res.deadline_display}.`;
+        document.getElementById("statusText").innerText = msg;
         speak(msg);
-        fetchTasks();
+        await fetchTasks();
+
+        if (res.staff_phone) {
+          const rawMsg = `New Task Allocated (SSO Cancer Hospital)\nFrom: ${PROFILE.name}\nTask: ${res.task_desc}\nDeadline: ${res.deadline_display}`;
+          window.open("https://wa.me/" + res.staff_phone + "?text=" + encodeURIComponent(rawMsg), "_blank");
+        }
       } catch (err) {
         document.getElementById("statusText").innerText = "Error: " + err.message;
         alert("Error: " + err.message);
@@ -316,8 +329,7 @@
     }
 
     function extendTaskVoice(taskId, staffName) {
-      ttsPlayer.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
-      ttsPlayer.play().catch(() => {});
+      unlockSafariAudio();
       speak(`How much time should I extend for ${staffName}?`);
       setTimeout(() => {
         listenOnce("Speak new deadline (e.g. Tomorrow 12 PM / कल दोपहर 12 बजे)...", async (spoken) => {
@@ -327,7 +339,7 @@
             const confirmMsg = `Extended for ${res.staff} till ${res.newDisplay}.`;
             document.getElementById("statusText").innerText = confirmMsg;
             speak(confirmMsg);
-            fetchTasks();
+            await fetchTasks();
           } catch (err) {
             document.getElementById("statusText").innerText = "Error: " + err.message;
           }
@@ -336,12 +348,11 @@
     }
 
     async function completeTask(id) {
-      ttsPlayer.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
-      ttsPlayer.play().catch(() => {});
+      unlockSafariAudio();
       try {
         await callBackend({ action: "markTaskDone", taskId: id });
         speak("Task marked as completed.");
-        fetchTasks();
+        await fetchTasks();
       } catch (err) {
         alert("Error: " + err.message);
       }
@@ -353,7 +364,7 @@
         ALL_TASKS = await callBackend({ action: "getVisibleTasks", userProfile: PROFILE });
         renderTasks();
       } catch (err) {
-        console.error(err);
+        console.error("Fetch tasks error:", err);
       }
     }
 
@@ -375,22 +386,62 @@
         const cls = t.status === "Done" ? "done" : (t.status === "Extended" ? "extended" : "");
         const div = document.createElement("div");
         div.className = "card " + cls;
-        div.innerHTML = `
-          <div class="card-top">
-            <span><b>${t.staff}</b> • ${t.dept} (By ${t.assignedBy})</span>
-            <span><b>${t.status}</b></span>
-          </div>
-          <div class="task-title">${t.desc}</div>
-          <div style="font-size:12px; color:#b2ebf2;">Deadline: ${t.deadlineDisp}</div>
-          ${t.status !== "Done" ? `
-            <div class="btns">
-              <button class="act btn-done" onclick="completeTask('${t.id}')">✅ Done</button>
-              <button class="act btn-ext" onclick="extendTaskVoice('${t.id}', '${t.staff}')">⏳ Extend</button>
-              <a class="btn btn-call" href="tel:+${t.phone}">📞 Call</a>
-            </div>` : ""}
-        `;
+        div.innerHTML =
+          `<div class="card-top"><span><b>${t.staff}</b> • ${t.dept} (By ${t.assignedBy})</span><span><b>${t.status}</b></span></div>` +
+          `<div class="task-title">${t.desc}</div>` +
+          `<div style="font-size:12px; color:#b2ebf2;">Deadline: ${t.deadlineDisp}</div>` +
+          (t.status !== "Done"
+            ? `<div class="btns">` +
+              `<button class="act btn-done" onclick="completeTask('${t.id}')">✅ Done</button>` +
+              `<button class="act btn-ext" onclick="extendTaskVoice('${t.id}', '${t.staff}')">⏳ Extend</button>` +
+              `<a class="btn btn-call" href="tel:+${t.phone}">📞 Call</a>` +
+              `</div>`
+            : "");
         container.appendChild(div);
       });
+    }
+
+    async function requestOtpCode() {
+      const btn = document.getElementById("sendOtpBtn");
+      btn.disabled = true;
+      btn.innerText = "Sending OTP...";
+      try {
+        const res = await callBackend({ action: "sendOTP", token: TOKEN });
+        document.getElementById("otpSubText").innerText = `OTP sent to ${res.target} (Valid for 5 mins)`;
+        document.getElementById("otpVerifyRow").style.display = "block";
+        btn.innerText = "🔄 Resend OTP";
+      } catch (err) {
+        alert("OTP Error: " + err.message);
+        btn.innerText = "📲 Send 6-Digit OTP";
+      }
+      btn.disabled = false;
+    }
+
+    async function submitOtpCode() {
+      const code = document.getElementById("otpInput").value.trim();
+      if (code.length !== 6) {
+        alert("Please enter the 6-digit OTP.");
+        return;
+      }
+      try {
+        const prof = await callBackend({ action: "verifyOTP", token: TOKEN, otp: code });
+        const expiryMs = Date.now() + (SESSION_HOURS * 60 * 60 * 1000);
+        localStorage.setItem("sso_session_" + TOKEN, JSON.stringify({ expiry: expiryMs }));
+        document.getElementById("otpBox").style.display = "none";
+        await startAuthenticatedSession(prof);
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function startAuthenticatedSession(prof) {
+      PROFILE = prof;
+      document.getElementById("userBadge").innerText = `${prof.name} (${prof.role === "DIRECTOR" ? "Master Access" : prof.dept + " HOD"})`;
+      document.getElementById("statusText").innerText = "Tap the SSO emblem to speak command";
+      if (prof.role === "DIRECTOR") document.getElementById("directorFilterBox").style.display = "block";
+      await fetchTasks();
+      runCatchUpBriefing();
+      setInterval(fetchTasks, 20000);
     }
 
     async function initApp() {
@@ -399,25 +450,26 @@
         document.getElementById("statusText").innerText = "Add ?token=DIR-SANKET or ?token=HOD-ACCOUNTS to URL";
         return;
       }
-      document.getElementById("statusText").innerText = "Connecting to SSO Server...";
-      try {
-        const prof = await callBackend({ action: "getUserProfile", token: TOKEN });
-        if (!prof || !prof.valid) {
-          document.getElementById("userBadge").innerText = "Invalid Access Link";
-          document.getElementById("statusText").innerText = "Token not found in Users sheet.";
-          return;
-        }
-        PROFILE = prof;
-        document.getElementById("userBadge").innerText = `${prof.name} (${prof.role === "DIRECTOR" ? "Master Access" : prof.dept + " HOD"})`;
-        document.getElementById("statusText").innerText = "Tap the SSO emblem to speak command";
-        if (prof.role === "DIRECTOR") document.getElementById("directorFilterBox").style.display = "block";
-        await fetchTasks();
-        runCatchUpBriefing();
-        setInterval(fetchTasks, 20000);
-      } catch (err) {
-        document.getElementById("userBadge").innerText = "Connection Error";
-        document.getElementById("statusText").innerText = err.message;
+
+      const savedRaw = localStorage.getItem("sso_session_" + TOKEN);
+      if (savedRaw) {
+        try {
+          const saved = JSON.parse(savedRaw);
+          if (saved.expiry && Date.now() < saved.expiry) {
+            document.getElementById("statusText").innerText = "Restoring 14-hour session...";
+            const prof = await callBackend({ action: "getUserProfile", token: TOKEN });
+            if (prof && prof.valid) {
+              await startAuthenticatedSession(prof);
+              return;
+            }
+          }
+        } catch (e) {}
+        localStorage.removeItem("sso_session_" + TOKEN);
       }
+
+      document.getElementById("userBadge").innerText = "OTP Verification Required";
+      document.getElementById("statusText").innerText = "Verify OTP once to unlock for 14 hours";
+      document.getElementById("otpBox").style.display = "block";
     }
 
     initApp();
