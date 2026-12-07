@@ -295,6 +295,11 @@
                 speak(res.spoken);
                 return;
               }
+              if (res.isClarify) {
+                document.getElementById("statusText").innerText = "⚠️ " + res.question;
+                speak(res.question);
+                return;
+              }
 
               const staffName = res.staff_name || res.staff || res.assignedTo || "team member";
 const dueTime = res.deadline_display || res.deadlineDisp || res.deadline || "Today, 6:00 PM";
