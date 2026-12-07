@@ -163,24 +163,35 @@
     }
 
     async function speak(msg) {
+      if (!msg) return;
       try {
         jarvisAudio.onended = null;
         jarvisAudio.pause();
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(msg);
+          const voices = window.speechSynthesis.getVoices();
+          const ukVoice = voices.find(v => v.lang === 'en-GB' && (v.name.includes('Male') || v.name.includes('Daniel') || v.name.includes('Google UK English Male')))
+                       || voices.find(v => v.lang === 'en-GB')
+                       || voices.find(v => v.lang === 'en-IN');
+          if (ukVoice) utter.voice = ukVoice;
+          utter.lang = 'en-GB';
+          utter.rate = 1.03;
+          utter.pitch = 0.95;
+          window.speechSynthesis.speak(utter);
+          return;
+        }
+      } catch (e) {}
+
+      try {
         const res = await fetch(APPS_SCRIPT_URL + "?text=" + encodeURIComponent(msg));
         const data = await res.json();
         if (data && data.audioBase64) {
           jarvisAudio.src = "data:audio/mp3;base64," + data.audioBase64;
           await jarvisAudio.play();
-          return;
         }
-      } catch (e) {
-        console.error("Neural TTS Error:", e);
-      }
-      const u = new SpeechSynthesisUtterance(msg);
-      u.lang = "en-GB";
-      window.speechSynthesis.speak(u);
+      } catch (e) {}
     }
-
     function runCatchUpBriefing() {
       const now = new Date();
       const overdueTasks = ALL_TASKS.filter(t => {
@@ -262,8 +273,7 @@
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         const mimeType = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "audio/mp4";
-        const recorder = new MediaRecorder(stream, { mimeType });
-        const chunks = [];
+        const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 24000 });        const chunks = [];
 
         document.getElementById("micBtn").classList.add("listening");
         document.getElementById("statusText").innerText = "🎙️ Recording (Speak now — auto-stops in 6s)...";
@@ -315,7 +325,7 @@ const msg = res.spoken_reply || res.spoken || `Task allocated to ${staffName} un
         };
 
         recorder.start();
-        setTimeout(() => { if (recorder.state === "recording") recorder.stop(); }, 6000);
+        setTimeout(() => { if (recorder.state === "recording") recorder.stop(); }, 4500);
       } catch (err) {
         document.getElementById("micBtn").classList.remove("listening");
         document.getElementById("statusText").innerText = "Mic access denied. Use Type button.";
