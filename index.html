@@ -136,6 +136,7 @@
 
     const TOKEN = new URLSearchParams(window.location.search).get("token") || "";
     const SESSION_HOURS = 14;
+    const OFFLINE_QUEUE_KEY = "sso_jarvis_offline_queue";
 
     let PROFILE = null;
     let ALL_TASKS = [];
@@ -151,38 +152,42 @@
       jarvisAudio.play().catch(() => {});
     }
 
-    const OFFLINE_QUEUE_KEY = "sso_jarvis_offline_queue";
+    async function callBackend(payload) {
+      if (!navigator.onLine && (payload.action === "processVoiceAudio" || payload.action === "processVoiceTask")) {
+        const q = JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || "[]");
+        q.push({ payload, queuedAt: new Date().toISOString() });
+        localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(q));
+        throw new Error("OFFLINE_QUEUED");
+      }
+      const res = await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (data && data.error) throw new Error(data.error);
+      return data;
+    }
 
-async function callBackend(payload) {
-  if (!navigator.onLine && (payload.action === "processVoiceAudio" || payload.action === "processVoiceTask")) {
-    const q = JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || "[]");
-    q.push({ payload, queuedAt: new Date().toISOString() });
-    localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(q));
-    throw new Error("OFFLINE_QUEUED");
-  }
-  const res = await fetch(APPS_SCRIPT_URL, {
-    method: "POST",
-    headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify(payload)
-  });
-  const data = await res.json();
-  if (data && data.error) throw new Error(data.error);
-  return data;
-}
+    window.addEventListener("online", async () => {
+      const q = JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || "[]");
+      if (q.length === 0) return;
+      document.getElementById("statusText").innerText = `🌐 Network restored — syncing ${q.length} queued command(s)...`;
+      localStorage.removeItem(OFFLINE_QUEUE_KEY);
+      for (const item of q) {
+        try { await callBackend(item.payload); } catch (e) {}
+      }
+      await fetchTasks();
+      document.getElementById("statusText").innerText = "✅ Offline commands synced!";
+      speak("Network restored. Your offline commands have been synced.");
+    });
 
-window.addEventListener("online", async () => {
-  const q = JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || "[]");
-  if (q.length === 0) return;
-  document.getElementById("statusText").innerText = `Network restored — syncing ${q.length} queued command(s)...`;
-  localStorage.removeItem(OFFLINE_QUEUE_KEY);
-  for (const item of q) {
-    try { await callBackend(item.payload); } catch (e) {}
-  }
-  await fetchTasks();
-  document.getElementById("statusText").innerText = "Offline commands synced!";
-  speak("Network restored. Your offline commands have been synced.");
-});
-    
+    function openWhatsAppWithMagicLink(res) {
+      if (!res || !res.staff_phone) return;
+      const linkLine = res.magic_link ? `\n\nUpdate Status (1-Tap): ${res.magic_link}` : "";
+      const rawMsg = `New Task Allocated (SSO Cancer Hospital)\nFrom: ${PROFILE.name}\nTask: ${res.task_desc}\nDeadline: ${res.deadline_display}${linkLine}`;
+      window.open("https://wa.me/" + res.staff_phone + "?text=" + encodeURIComponent(rawMsg), "_blank");
+    }
 
     async function speak(msg) {
       if (!msg) return;
@@ -193,11 +198,18 @@ window.addEventListener("online", async () => {
           window.speechSynthesis.cancel();
           const utter = new SpeechSynthesisUtterance(msg);
           const voices = window.speechSynthesis.getVoices();
-          const ukVoice = voices.find(v => v.lang === 'en-GB' && (v.name.includes('Male') || v.name.includes('Daniel') || v.name.includes('Google UK English Male')))
-                       || voices.find(v => v.lang === 'en-GB')
-                       || voices.find(v => v.lang === 'en-IN');
-          if (ukVoice) utter.voice = ukVoice;
-          utter.lang = 'en-GB';
+          const isHindi = /[\u0900-\u097F]/.test(msg);
+          if (isHindi) {
+            const hiVoice = voices.find(v => v.lang === 'hi-IN') || voices.find(v => v.lang.startsWith('hi'));
+            if (hiVoice) utter.voice = hiVoice;
+            utter.lang = 'hi-IN';
+          } else {
+            const ukVoice = voices.find(v => v.lang === 'en-GB' && (v.name.includes('Male') || v.name.includes('Daniel') || v.name.includes('Google UK English Male')))
+                         || voices.find(v => v.lang === 'en-GB')
+                         || voices.find(v => v.lang === 'en-IN');
+            if (ukVoice) utter.voice = ukVoice;
+            utter.lang = 'en-GB';
+          }
           utter.rate = 1.03;
           utter.pitch = 0.95;
           window.speechSynthesis.speak(utter);
@@ -214,6 +226,7 @@ window.addEventListener("online", async () => {
         }
       } catch (e) {}
     }
+
     function runCatchUpBriefing() {
       const now = new Date();
       const overdueTasks = ALL_TASKS.filter(t => {
@@ -295,10 +308,11 @@ window.addEventListener("online", async () => {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         const mimeType = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "audio/mp4";
-        const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 24000 });        const chunks = [];
+        const recorder = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 24000 });
+        const chunks = [];
 
         document.getElementById("micBtn").classList.add("listening");
-        document.getElementById("statusText").innerText = "🎙️ Recording (Speak now — auto-stops in 6s)...";
+        document.getElementById("statusText").innerText = "🎙️ Recording (Speak now — auto-stops in 4.5s)...";
 
         recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
 
@@ -334,12 +348,17 @@ window.addEventListener("online", async () => {
               }
 
               const staffName = res.staff_name || res.staff || res.assignedTo || "team member";
-const dueTime = res.deadline_display || res.deadlineDisp || res.deadline || "Today, 6:00 PM";
-const msg = res.spoken_reply || res.spoken || `Task allocated to ${staffName} until ${dueTime}.`;
+              const dueTime = res.deadline_display || res.deadlineDisp || res.deadline || "Today, 6:00 PM";
+              const msg = res.spoken_reply || res.spoken || `Task allocated to ${staffName} until ${dueTime}.`;
               document.getElementById("statusText").innerText = msg;
               speak(msg);
               await fetchTasks();
+              openWhatsAppWithMagicLink(res);
             } catch (err) {
+              if (err.message === "OFFLINE_QUEUED") {
+                document.getElementById("statusText").innerText = "📴 Offline mode: Voice saved & will auto-send when network returns.";
+                return;
+              }
               document.getElementById("statusText").innerText = "Error: " + err.message;
             }
           };
@@ -372,6 +391,7 @@ const msg = res.spoken_reply || res.spoken || `Task allocated to ${staffName} un
         recordAndSendNativeAudio();
       });
     }
+
     async function handleCommandText(spoken) {
       const lower = spoken.toLowerCase();
 
@@ -394,36 +414,28 @@ const msg = res.spoken_reply || res.spoken || `Task allocated to ${staffName} un
         try {
           const res = await callBackend({ action: "getSpokenAndWrittenSummary", userProfile: PROFILE });
           document.getElementById("statusText").innerText = "Summary Ready";
-          if (res.staff_phone) {
-          const linkLine = res.magic_link ? `\n\nUpdate Status (1-Tap): ${res.magic_link}` : "";
-          const rawMsg = `New Task Allocated (SSO Cancer Hospital)\nFrom: ${PROFILE.name}\nTask: ${res.task_desc}\nDeadline: ${res.deadline_display}${linkLine}`;
-          window.open("https://wa.me/" + res.staff_phone + "?text=" + encodeURIComponent(rawMsg), "_blank");
+          const box = document.getElementById("summaryBox");
+          box.style.display = "block";
+          box.innerText = res.written;
+          speak(res.spokenReply || res.spoken);
+        } catch (err) {
+          document.getElementById("statusText").innerText = "Error: " + err.message;
         }
-      } catch (err) {
-        if (err.message === "OFFLINE_QUEUED") {
-          document.getElementById("statusText").innerText = "📴 Offline mode: Command saved & will auto-send when network returns.";
-          return;
-        }
-        document.getElementById("statusText").innerText = "Error: " + err.message;
-        alert("Error: " + err.message);
+        return;
       }
+
       document.getElementById("summaryBox").style.display = "none";
       document.getElementById("statusText").innerText = "Processing: " + spoken;
 
       try {
         const res = await callBackend({ action: "processVoiceTask", voiceText: spoken, userProfile: PROFILE });
         const staffName = res.staff_name || res.staff || res.assignedTo || "team member";
-const dueTime = res.deadline_display || res.deadlineDisp || res.deadline || "Today, 6:00 PM";
-const msg = res.spoken_reply || res.spoken || `Task allocated to ${staffName} until ${dueTime}.`;
+        const dueTime = res.deadline_display || res.deadlineDisp || res.deadline || "Today, 6:00 PM";
+        const msg = res.spoken_reply || res.spokenReply || res.spoken || `Task allocated to ${staffName} until ${dueTime}.`;
         document.getElementById("statusText").innerText = msg;
         speak(msg);
         await fetchTasks();
-
-        if (res.staff_phone) {
-          const linkLine = res.magic_link ? `\n\nUpdate Status (1-Tap): ${res.magic_link}` : "";
-          const rawMsg = `New Task Allocated (SSO Cancer Hospital)\nFrom: ${PROFILE.name}\nTask: ${res.task_desc}\nDeadline: ${res.deadline_display}${linkLine}`;
-          window.open("https://wa.me/" + res.staff_phone + "?text=" + encodeURIComponent(rawMsg), "_blank");
-        }
+        openWhatsAppWithMagicLink(res);
       } catch (err) {
         if (err.message === "OFFLINE_QUEUED") {
           document.getElementById("statusText").innerText = "📴 Offline mode: Command saved & will auto-send when network returns.";
@@ -553,7 +565,7 @@ const msg = res.spoken_reply || res.spoken || `Task allocated to ${staffName} un
     async function initApp() {
       if (!TOKEN) {
         document.getElementById("userBadge").innerText = "Missing Token";
-        document.getElementById("statusText").innerText = "Add ?token=DIR-SANKET or ?token=HOD-ACCOUNTS to URL";
+        document.getElementById("statusText").innerText = "Add ?token=DIR-SANKET_2019 or ?token=HOD-OPD_2019 to URL";
         return;
       }
 
