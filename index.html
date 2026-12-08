@@ -151,15 +151,37 @@
       jarvisAudio.play().catch(() => {});
     }
 
-    async function callBackend(payload) {
-      const res = await fetch(APPS_SCRIPT_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (data && data.error) throw new Error(data.error);
-      return data;
+    const OFFLINE_QUEUE_KEY = "sso_jarvis_offline_queue";
+
+async function callBackend(payload) {
+  if (!navigator.onLine && (payload.action === "processVoiceAudio" || payload.action === "processVoiceTask")) {
+    const q = JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || "[]");
+    q.push({ payload, queuedAt: new Date().toISOString() });
+    localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(q));
+    throw new Error("OFFLINE_QUEUED");
+  }
+  const res = await fetch(APPS_SCRIPT_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(payload)
+  });
+  const data = await res.json();
+  if (data && data.error) throw new Error(data.error);
+  return data;
+}
+
+window.addEventListener("online", async () => {
+  const q = JSON.parse(localStorage.getItem(OFFLINE_QUEUE_KEY) || "[]");
+  if (q.length === 0) return;
+  document.getElementById("statusText").innerText = `Network restored — syncing ${q.length} queued command(s)...`;
+  localStorage.removeItem(OFFLINE_QUEUE_KEY);
+  for (const item of q) {
+    try { await callBackend(item.payload); } catch (e) {}
+  }
+  await fetchTasks();
+  document.getElementById("statusText").innerText = "Offline commands synced!";
+  speak("Network restored. Your offline commands have been synced.");
+});
     }
 
     async function speak(msg) {
@@ -372,16 +394,19 @@ const msg = res.spoken_reply || res.spoken || `Task allocated to ${staffName} un
         try {
           const res = await callBackend({ action: "getSpokenAndWrittenSummary", userProfile: PROFILE });
           document.getElementById("statusText").innerText = "Summary Ready";
-          const box = document.getElementById("summaryBox");
-          box.style.display = "block";
-          box.innerText = res.written;
-          speak(res.spoken);
-        } catch (err) {
-          document.getElementById("statusText").innerText = "Error: " + err.message;
+          if (res.staff_phone) {
+          const linkLine = res.magic_link ? `\n\nUpdate Status (1-Tap): ${res.magic_link}` : "";
+          const rawMsg = `New Task Allocated (SSO Cancer Hospital)\nFrom: ${PROFILE.name}\nTask: ${res.task_desc}\nDeadline: ${res.deadline_display}${linkLine}`;
+          window.open("https://wa.me/" + res.staff_phone + "?text=" + encodeURIComponent(rawMsg), "_blank");
         }
-        return;
+      } catch (err) {
+        if (err.message === "OFFLINE_QUEUED") {
+          document.getElementById("statusText").innerText = "📴 Offline mode: Command saved & will auto-send when network returns.";
+          return;
+        }
+        document.getElementById("statusText").innerText = "Error: " + err.message;
+        alert("Error: " + err.message);
       }
-
       document.getElementById("summaryBox").style.display = "none";
       document.getElementById("statusText").innerText = "Processing: " + spoken;
 
@@ -397,6 +422,8 @@ const msg = res.spoken_reply || res.spoken || `Task allocated to ${staffName} un
         if (res.staff_phone) {
           const rawMsg = `New Task Allocated (SSO Cancer Hospital)\nFrom: ${PROFILE.name}\nTask: ${res.task_desc}\nDeadline: ${res.deadline_display}`;
           window.open("https://wa.me/" + res.staff_phone + "?text=" + encodeURIComponent(rawMsg), "_blank");
+          const linkLine = res.magic_link ? `\n\nUpdate Status (1-Tap): ${res.magic_link}` : "";
+const rawMsg = `New Task Allocated (SSO Cancer Hospital)\nFrom: ${PROFILE.name}\nTask: ${res.task_desc}\nDeadline: ${res.deadline_display}${linkLine}`;
         }
       } catch (err) {
         document.getElementById("statusText").innerText = "Error: " + err.message;
