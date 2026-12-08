@@ -420,12 +420,15 @@ const msg = res.spoken_reply || res.spoken || `Task allocated to ${staffName} un
         await fetchTasks();
 
         if (res.staff_phone) {
-          const rawMsg = `New Task Allocated (SSO Cancer Hospital)\nFrom: ${PROFILE.name}\nTask: ${res.task_desc}\nDeadline: ${res.deadline_display}`;
-          window.open("https://wa.me/" + res.staff_phone + "?text=" + encodeURIComponent(rawMsg), "_blank");
           const linkLine = res.magic_link ? `\n\nUpdate Status (1-Tap): ${res.magic_link}` : "";
-const rawMsg = `New Task Allocated (SSO Cancer Hospital)\nFrom: ${PROFILE.name}\nTask: ${res.task_desc}\nDeadline: ${res.deadline_display}${linkLine}`;
+          const rawMsg = `New Task Allocated (SSO Cancer Hospital)\nFrom: ${PROFILE.name}\nTask: ${res.task_desc}\nDeadline: ${res.deadline_display}${linkLine}`;
+          window.open("https://wa.me/" + res.staff_phone + "?text=" + encodeURIComponent(rawMsg), "_blank");
         }
       } catch (err) {
+        if (err.message === "OFFLINE_QUEUED") {
+          document.getElementById("statusText").innerText = "📴 Offline mode: Command saved & will auto-send when network returns.";
+          return;
+        }
         document.getElementById("statusText").innerText = "Error: " + err.message;
         alert("Error: " + err.message);
       }
