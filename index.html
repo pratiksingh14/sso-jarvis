@@ -486,6 +486,15 @@
       }
     }
 
+    function formatCleanDeadline(raw) {
+      if (!raw) return "";
+      const d = new Date(raw);
+      if (isNaN(d.getTime())) return raw;
+      return d.toLocaleString("en-IN", {
+        day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: true
+      });
+    }
+
     function renderTasks() {
       const container = document.getElementById("taskList");
       container.innerHTML = "";
@@ -501,13 +510,19 @@
           speak(`Attention. Time is up for ${t.staff} task: ${t.desc}`);
         }
 
-        const cls = t.status === "Done" ? "done" : (t.status === "Extended" ? "extended" : "");
+        const cls = t.status === "Done" ? "done" : (t.status === "Extended" || t.status === "In Progress" ? "extended" : "");
+        const cleanDue = formatCleanDeadline(t.deadlineDisp);
+        const showRemark = t.remark && t.remark !== "Assigned"
+          ? `<div style="font-size:12px; color:#ffab00; margin-top:6px; background:#ffab001a; border:1px solid #ffab0044; padding:5px 8px; border-radius:6px;">💬 ${t.remark}</div>`
+          : "";
+
         const div = document.createElement("div");
         div.className = "card " + cls;
         div.innerHTML =
           `<div class="card-top"><span><b>${t.staff}</b> • ${t.dept} (By ${t.assignedBy})</span><span><b>${t.status}</b></span></div>` +
           `<div class="task-title">${t.desc}</div>` +
-          `<div style="font-size:12px; color:#b2ebf2;">Deadline: ${t.deadlineDisp}</div>` +
+          `<div style="font-size:12px; color:#b2ebf2;">Deadline: ${cleanDue}</div>` +
+          showRemark +
           (t.status !== "Done"
             ? `<div class="btns">` +
               `<button class="act btn-done" onclick="completeTask('${t.id}')">✅ Done</button>` +
@@ -518,7 +533,6 @@
         container.appendChild(div);
       });
     }
-
     async function requestOtpCode() {
       const btn = document.getElementById("sendOtpBtn");
       btn.disabled = true;
