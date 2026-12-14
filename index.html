@@ -4,10 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SSO Cancer Hospital — J.A.R.V.I.S.</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <style>
     body { background: #030b14; color: #e0f7fa; font-family: 'Segoe UI', sans-serif; margin: 0; padding: 14px; }
     .header { text-align: center; border-bottom: 1px solid #00e5ff33; padding-bottom: 10px; }
     .badge { background: #00e5ff1a; color: #00e5ff; padding: 4px 12px; border-radius: 14px; font-size: 12px; font-weight: 600; display: inline-block; margin-top: 4px; }
+    .logout-link { font-size: 11px; color: #ffab00; margin-left: 8px; cursor: pointer; text-decoration: underline; display: none; }
     .reactor-wrap {
       position: relative; width: 196px; height: 196px; margin: 18px auto 12px auto;
       display: flex; align-items: center; justify-content: center; cursor: pointer;
@@ -69,73 +71,105 @@
   <div class="header">
     <h3 style="margin:0; color:#e0f7fa; letter-spacing:0.4px;">SSO Cancer Hospital</h3>
     <div style="font-size:11px; color:#80deea; margin-top:2px;">powered by everhope ONCOLOGY</div>
-    <span id="userBadge" class="badge">Authenticating...</span>
-  </div>
-
-  <div id="micBtn" class="reactor-wrap" onclick="assignNewTaskVoice()">
-    <div class="outer-ring"></div>
-    <div class="glow-ring"></div>
-    <div class="sso-core">
-      <svg viewBox="0 0 260 130" width="144" height="72" xmlns="http://www.w3.org/2000/svg">
-        <path d="M 62 18 L 16 18 L 16 74 L 62 74" fill="none" stroke="#4B1D8C" stroke-width="5" stroke-linecap="square"/>
-        <path d="M 70 18 L 116 18 L 116 74 L 70 74" fill="none" stroke="#4CAF50" stroke-width="5" stroke-linecap="square"/>
-        <text x="66" y="61" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="38" text-anchor="middle" letter-spacing="1">
-          <tspan fill="#4B1D8C">S</tspan><tspan fill="#1375BC">S</tspan><tspan fill="#D94E1F">O</tspan>
-        </text>
-        <text x="128" y="39" font-family="Georgia, serif" font-style="italic" font-weight="bold" font-size="22" fill="#4B1D8C">Cancer</text>
-        <text x="128" y="68" font-family="Arial, sans-serif" font-weight="900" font-size="26" fill="#4B1D8C">Hospital</text>
-        <text x="48" y="106" font-family="Arial, sans-serif" font-size="16" fill="#222222">powered by</text>
-        <text x="135" y="106" font-family="Arial, sans-serif" font-weight="600" font-size="19" fill="#C2185B">everhope</text>
-        <circle cx="184" cy="86" r="2" fill="#C2185B"/>
-        <path d="M184 86 Q179 78 175 76 M184 86 Q184 76 183 73 M184 86 Q189 77 192 75 M184 86 Q191 81 195 81" stroke="#C2185B" stroke-width="1.3" fill="none"/>
-        <text x="160" y="118" font-family="Arial, sans-serif" font-weight="bold" font-size="8.5" letter-spacing="1.5" fill="#444444">ONCOLOGY</text>
-      </svg>
+    <div>
+      <span id="userBadge" class="badge">Authenticating...</span>
+      <span id="logoutBtn" class="logout-link" onclick="logoutSession()">Logout</span>
     </div>
   </div>
 
-  <div id="statusText" class="status">Initializing...</div>
+  <!-- HYBRID LOGIN BOX (Google Sign-In + Outlook / Email OTP) -->
+  <div id="otpBox" style="display:none; max-width:390px; margin:22px auto; background:#07192c; border:1px solid #00e5ff66; border-radius:14px; padding:20px; text-align:center; box-shadow:0 8px 28px rgba(0,229,255,0.12);">
+    <div style="font-size:15px; font-weight:bold; color:#00e5ff; margin-bottom:4px;">🔐 Director & HOD Secure Access</div>
+    <div id="otpSubText" style="font-size:12px; color:#b2ebf2; margin-bottom:14px;">Sign in with your Google account or official @ssohospitals.com email OTP (14-hour session).</div>
 
-  <div style="max-width:260px; margin:0 auto 10px auto;">
-    <select id="voiceLang" style="margin-bottom:0; text-align:center; font-weight:600;">
-      <option value="en-IN">🎙️ Voice: English / Hinglish</option>
-      <option value="hi-IN">🎙️ Voice: हिंदी (Hindi)</option>
-    </select>
-  </div>
+    <!-- Option 1: One-Tap Sign in with Google -->
+    <div id="g_id_onload"
+         data-client_id="731009274582-ikg8410gkqhjt5045ek428isjhs9j508.apps.googleusercontent.com"
+         data-callback="handleGoogleCredential"
+         data-auto_prompt="false">
+    </div>
+    <div style="display:flex; justify-content:center; margin-bottom:14px;">
+      <div class="g_id_signin"
+           data-type="standard"
+           data-size="large"
+           data-theme="filled_black"
+           data-text="signin_with"
+           data-shape="rectangular"
+           data-width="310">
+      </div>
+    </div>
 
-  <button class="type-btn" onclick="typeCommandManual()">Type Command / Fallback</button>
-  <div id="summaryBox" class="summary-box"></div>
+    <div style="font-size:11px; color:#546e7a; margin:12px 0; letter-spacing:0.6px;">— OR LOGIN VIA OUTLOOK / EMAIL OTP —</div>
 
-  <!-- 6-Digit OTP Login Box (14-Hour Session) -->
-  <div id="otpBox" style="display:none; background:#07192c; border:1px solid #00e5ff; border-radius:10px; padding:16px; margin-bottom:14px; text-align:center;">
-    <div style="font-size:14px; font-weight:bold; color:#00e5ff; margin-bottom:6px;">🔐 Security Verification Required</div>
-    <div id="otpSubText" style="font-size:12px; color:#b2ebf2; margin-bottom:12px;">Verify your identity to unlock SSO J.A.R.V.I.S. for 14 hours.</div>
-    <button id="sendOtpBtn" class="act btn-call" style="width:100%; padding:10px; font-size:13px;" onclick="requestOtpCode()">📲 Send 6-Digit OTP</button>
-    <div id="otpVerifyRow" style="display:none; margin-top:10px;">
-      <input id="otpInput" type="number" placeholder="Enter 6-digit OTP" style="width:100%; box-sizing:border-box; padding:10px; border-radius:6px; border:1px solid #00e5ff; background:#030b14; color:#fff; font-size:16px; text-align:center; margin-bottom:8px;">
-      <button class="act btn-done" style="width:100%; padding:10px; font-size:13px;" onclick="submitOtpCode()">✅ Verify & Unlock (14 Hrs)</button>
+    <!-- Option 2: Outlook / Email OTP (No ?token= needed) -->
+    <input id="loginEmailInput" type="email" placeholder="Enter your @ssohospitals.com email"
+           style="width:100%; box-sizing:border-box; padding:11px; border-radius:8px; border:1px solid #00e5ff55; background:#030b14; color:#fff; font-size:14px; margin-bottom:10px;">
+    <button id="sendOtpBtn" class="act btn-call" style="width:100%; padding:11px; font-size:13px;" onclick="requestOtpCode()">📲 Send 6-Digit OTP</button>
+
+    <div id="otpVerifyRow" style="display:none; margin-top:12px;">
+      <input id="otpInput" type="number" placeholder="Enter 6-digit OTP"
+             style="width:100%; box-sizing:border-box; padding:11px; border-radius:8px; border:1px solid #00e676; background:#030b14; color:#fff; font-size:16px; text-align:center; letter-spacing:4px; margin-bottom:10px;">
+      <button class="act btn-done" style="width:100%; padding:11px; font-size:13px;" onclick="submitOtpCode()">✅ Verify & Unlock (14 Hrs)</button>
     </div>
   </div>
 
-  <div id="directorFilterBox" style="display:none;">
-    <select id="deptFilter" onchange="renderTasks()">
-      <option value="ALL">All Departments (Master View)</option>
-      <option value="TPA">TPA Department</option>
-      <option value="Billing">Billing Department</option>
-      <option value="OPD">OPD Department</option>
-      <option value="Nursing">Nursing Department</option>
-      <option value="ACCOUNTS">Accounts Department</option>
-      <option value="Marketing">Marketing Department</option>
-    </select>
-  </div>
+  <!-- MAIN J.A.R.V.I.S. WORKSPACE (Hidden until authenticated) -->
+  <div id="mainAppBox" style="display:none;">
+    <div id="micBtn" class="reactor-wrap" onclick="assignNewTaskVoice()">
+      <div class="outer-ring"></div>
+      <div class="glow-ring"></div>
+      <div class="sso-core">
+        <svg viewBox="0 0 260 130" width="144" height="72" xmlns="http://www.w3.org/2000/svg">
+          <path d="M 62 18 L 16 18 L 16 74 L 62 74" fill="none" stroke="#4B1D8C" stroke-width="5" stroke-linecap="square"/>
+          <path d="M 70 18 L 116 18 L 116 74 L 70 74" fill="none" stroke="#4CAF50" stroke-width="5" stroke-linecap="square"/>
+          <text x="66" y="61" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="38" text-anchor="middle" letter-spacing="1">
+            <tspan fill="#4B1D8C">S</tspan><tspan fill="#1375BC">S</tspan><tspan fill="#D94E1F">O</tspan>
+          </text>
+          <text x="128" y="39" font-family="Georgia, serif" font-style="italic" font-weight="bold" font-size="22" fill="#4B1D8C">Cancer</text>
+          <text x="128" y="68" font-family="Arial, sans-serif" font-weight="900" font-size="26" fill="#4B1D8C">Hospital</text>
+          <text x="48" y="106" font-family="Arial, sans-serif" font-size="16" fill="#222222">powered by</text>
+          <text x="135" y="106" font-family="Arial, sans-serif" font-weight="600" font-size="19" fill="#C2185B">everhope</text>
+          <circle cx="184" cy="86" r="2" fill="#C2185B"/>
+          <path d="M184 86 Q179 78 175 76 M184 86 Q184 76 183 73 M184 86 Q189 77 192 75 M184 86 Q191 81 195 81" stroke="#C2185B" stroke-width="1.3" fill="none"/>
+          <text x="160" y="118" font-family="Arial, sans-serif" font-weight="bold" font-size="8.5" letter-spacing="1.5" fill="#444444">ONCOLOGY</text>
+        </svg>
+      </div>
+    </div>
 
-  <div id="taskList"></div>
+    <div id="statusText" class="status">Initializing...</div>
+
+    <div style="max-width:260px; margin:0 auto 10px auto;">
+      <select id="voiceLang" style="margin-bottom:0; text-align:center; font-weight:600;">
+        <option value="en-IN">🎙️ Voice: English / Hinglish</option>
+        <option value="hi-IN">🎙️ Voice: हिंदी (Hindi)</option>
+      </select>
+    </div>
+
+    <button class="type-btn" onclick="typeCommandManual()">Type Command / Fallback</button>
+    <div id="summaryBox" class="summary-box"></div>
+
+    <div id="directorFilterBox" style="display:none;">
+      <select id="deptFilter" onchange="renderTasks()">
+        <option value="ALL">All Departments (Master View)</option>
+        <option value="TPA">TPA Department</option>
+        <option value="Billing">Billing Department</option>
+        <option value="OPD">OPD Department</option>
+        <option value="Nursing">Nursing Department</option>
+        <option value="ACCOUNTS">Accounts Department</option>
+        <option value="Marketing">Marketing Department</option>
+      </select>
+    </div>
+
+    <div id="taskList"></div>
+  </div>
 
   <script>
     // APNA GOOGLE APPS SCRIPT WEB APP /exec URL YAHAN DALEIN:
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxhkpTUDBcGXvj1lQDngJyrnjtqnJBACq6ALnFh6vXPZXs67NEGcmy2IVp0N9ICPUod/exec";
 
-    const TOKEN = new URLSearchParams(window.location.search).get("token") || "";
+    const LEGACY_TOKEN = new URLSearchParams(window.location.search).get("token") || "";
     const SESSION_HOURS = 14;
+    const SESSION_STORAGE_KEY = "sso_jarvis_hybrid_session";
     const OFFLINE_QUEUE_KEY = "sso_jarvis_offline_queue";
 
     let PROFILE = null;
@@ -144,7 +178,6 @@
     let catchUpSpoken = false;
     let pendingCatchUpMsg = "";
 
-    // Unified Audio Player (Works smoothly on both iPhone Safari & Android Chrome)
     const jarvisAudio = new Audio();
 
     function unlockSafariAudio() {
@@ -260,7 +293,7 @@
 
     function typeCommandManual() {
       if (!PROFILE) {
-        alert("Please complete OTP verification first.");
+        alert("Please sign in first.");
         return;
       }
       unlockSafariAudio();
@@ -375,7 +408,7 @@
 
     function assignNewTaskVoice() {
       if (!PROFILE) {
-        alert("Please verify OTP first.");
+        alert("Please sign in first.");
         return;
       }
       document.getElementById("micBtn").classList.add("listening");
@@ -533,34 +566,108 @@
         container.appendChild(div);
       });
     }
+
+    // =========================================================================
+    // HYBRID AUTHENTICATION (Google Sign-In + Outlook Email OTP)
+    // =========================================================================
+
+    function persistSessionAndUnlock(prof) {
+      const expiryMs = Date.now() + (SESSION_HOURS * 60 * 60 * 1000);
+      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ profile: prof, expiry: expiryMs }));
+      document.getElementById("otpBox").style.display = "none";
+      startAuthenticatedSession(prof);
+    }
+
+    function logoutSession() {
+      localStorage.removeItem(SESSION_STORAGE_KEY);
+      if (LEGACY_TOKEN) localStorage.removeItem("sso_session_" + LEGACY_TOKEN);
+      location.reload();
+    }
+
+    async function handleGoogleCredential(response) {
+      const sub = document.getElementById("otpSubText");
+      sub.style.color = "#00e5ff";
+      sub.innerText = "Verifying Google account...";
+      try {
+        const res = await callBackend({
+          action: "verifyGoogleSignIn",
+          idToken: response.credential
+        });
+        if (res.status === "ok" && res.user) {
+          persistSessionAndUnlock(res.user);
+        } else {
+          sub.style.color = "#ff5252";
+          sub.innerText = res.message || "Google Sign-In failed.";
+        }
+      } catch (err) {
+        sub.style.color = "#ff5252";
+        sub.innerText = "Error: " + err.message;
+      }
+    }
+
     async function requestOtpCode() {
+      const email = document.getElementById("loginEmailInput").value.trim();
+      const sub = document.getElementById("otpSubText");
       const btn = document.getElementById("sendOtpBtn");
+
+      if (!email && !LEGACY_TOKEN) {
+        sub.style.color = "#ffab00";
+        sub.innerText = "Please enter your registered @ssohospitals.com email.";
+        return;
+      }
+
       btn.disabled = true;
       btn.innerText = "Sending OTP...";
       try {
-        const res = await callBackend({ action: "sendOTP", token: TOKEN });
-        document.getElementById("otpSubText").innerText = `OTP sent to ${res.target} (Valid for 5 mins)`;
-        document.getElementById("otpVerifyRow").style.display = "block";
-        btn.innerText = "🔄 Resend OTP";
+        if (email) {
+          const res = await callBackend({ action: "sendEmailOTPByAddress", email: email });
+          if (res.status === "ok") {
+            sub.style.color = "#00e676";
+            sub.innerText = res.message + " (Valid for 5 mins)";
+            document.getElementById("otpVerifyRow").style.display = "block";
+            btn.innerText = "🔄 Resend OTP";
+          } else {
+            sub.style.color = "#ff5252";
+            sub.innerText = res.message;
+            btn.innerText = "📲 Send 6-Digit OTP";
+          }
+        } else {
+          const res = await callBackend({ action: "sendOTP", token: LEGACY_TOKEN });
+          sub.style.color = "#00e676";
+          sub.innerText = `OTP sent to ${res.target} (Valid for 5 mins)`;
+          document.getElementById("otpVerifyRow").style.display = "block";
+          btn.innerText = "🔄 Resend OTP";
+        }
       } catch (err) {
-        alert("OTP Error: " + err.message);
+        sub.style.color = "#ff5252";
+        sub.innerText = "OTP Error: " + err.message;
         btn.innerText = "📲 Send 6-Digit OTP";
       }
       btn.disabled = false;
     }
 
     async function submitOtpCode() {
+      const email = document.getElementById("loginEmailInput").value.trim();
       const code = document.getElementById("otpInput").value.trim();
+      const sub = document.getElementById("otpSubText");
+
       if (code.length !== 6) {
         alert("Please enter the 6-digit OTP.");
         return;
       }
       try {
-        const prof = await callBackend({ action: "verifyOTP", token: TOKEN, otp: code });
-        const expiryMs = Date.now() + (SESSION_HOURS * 60 * 60 * 1000);
-        localStorage.setItem("sso_session_" + TOKEN, JSON.stringify({ expiry: expiryMs }));
-        document.getElementById("otpBox").style.display = "none";
-        await startAuthenticatedSession(prof);
+        if (email) {
+          const res = await callBackend({ action: "verifyEmailOTPByAddress", email: email, otp: code });
+          if (res.status === "ok" && res.user) {
+            persistSessionAndUnlock(res.user);
+          } else {
+            sub.style.color = "#ff5252";
+            sub.innerText = res.message || "Invalid OTP.";
+          }
+        } else {
+          const prof = await callBackend({ action: "verifyOTP", token: LEGACY_TOKEN, otp: code });
+          persistSessionAndUnlock(prof);
+        }
       } catch (err) {
         alert(err.message);
       }
@@ -568,6 +675,8 @@
 
     async function startAuthenticatedSession(prof) {
       PROFILE = prof;
+      document.getElementById("mainAppBox").style.display = "block";
+      document.getElementById("logoutBtn").style.display = "inline";
       document.getElementById("userBadge").innerText = `${prof.name} (${prof.role === "DIRECTOR" ? "Master Access" : prof.dept + " HOD"})`;
       document.getElementById("statusText").innerText = "Tap the SSO emblem to speak command";
       if (prof.role === "DIRECTOR") document.getElementById("directorFilterBox").style.display = "block";
@@ -577,30 +686,38 @@
     }
 
     async function initApp() {
-      if (!TOKEN) {
-        document.getElementById("userBadge").innerText = "Missing Token";
-        document.getElementById("statusText").innerText = "Add ?token=DIR-SANKET_2019 or ?token=HOD-OPD_2019 to URL";
-        return;
-      }
-
-      const savedRaw = localStorage.getItem("sso_session_" + TOKEN);
+      // 1. Check active 14-hour hybrid session first
+      const savedRaw = localStorage.getItem(SESSION_STORAGE_KEY);
       if (savedRaw) {
         try {
           const saved = JSON.parse(savedRaw);
-          if (saved.expiry && Date.now() < saved.expiry) {
-            document.getElementById("statusText").innerText = "Restoring 14-hour session...";
-            const prof = await callBackend({ action: "getUserProfile", token: TOKEN });
-            if (prof && prof.valid) {
-              await startAuthenticatedSession(prof);
-              return;
-            }
+          if (saved.expiry && Date.now() < saved.expiry && saved.profile) {
+            await startAuthenticatedSession(saved.profile);
+            return;
           }
         } catch (e) {}
-        localStorage.removeItem("sso_session_" + TOKEN);
+        localStorage.removeItem(SESSION_STORAGE_KEY);
       }
 
-      document.getElementById("userBadge").innerText = "OTP Verification Required";
-      document.getElementById("statusText").innerText = "Verify OTP once to unlock for 14 hours";
+      // 2. Fallback check for legacy ?token= URL session
+      if (LEGACY_TOKEN) {
+        const legacySaved = localStorage.getItem("sso_session_" + LEGACY_TOKEN);
+        if (legacySaved) {
+          try {
+            const parsed = JSON.parse(legacySaved);
+            if (parsed.expiry && Date.now() < parsed.expiry) {
+              const prof = await callBackend({ action: "getUserProfile", token: LEGACY_TOKEN });
+              if (prof && prof.valid) {
+                await startAuthenticatedSession(prof);
+                return;
+              }
+            }
+          } catch (e) {}
+        }
+      }
+
+      // 3. Show Hybrid Login Screen (Google Sign-In + Outlook Email OTP)
+      document.getElementById("userBadge").innerText = "Sign In Required";
       document.getElementById("otpBox").style.display = "block";
     }
 
